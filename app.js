@@ -156,7 +156,7 @@ function column(s, r) { // a sheet with its whole content; checkboxes work in pl
     h("span", { class: "col-t" }, h("b", {}, s.name))), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
   return h("section", { class: "col", style: colorOf(s, r) && `--c:${colorOf(s, r)}` }, head, body, add);
 }
-let addOnOpen = false; // set by a kanban column's "+": the sheet opens with the add field focused (a document — in edit mode)
+let addOnOpen = false; // set by a kanban column's "+": the sheet opens with the add field focused
 
 function homeScreen() {
   cur = null; repaintSearch = null;
@@ -260,18 +260,24 @@ function listScreen() {
   const ul = h("ul", { class: "items" });
   const walk = (list, base, d) => list.forEach((it, i) => { const p = [...base, i]; ul.append(itemRow(it, p, d)); walk(it.children ?? [], p, d + 1); });
   walk(cur.items, [], 0);
+  const form = composer((v, hd) => {
+    cur.items.push(hd ? { text: hd[2], check: null, heading: hd[1].length, children: [] } : { text: v, check: newKind ? false : null, children: [] });
+    cur.edit = null; commit();
+  });
+  return [h("main", {}, cur.items.length ? ul : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу."))), form];
+}
+// the add bar under a sheet: "•/☐" picks note or task, "# text" makes a heading; add(text, headingMatch) changes the sheet
+function composer(add) {
   const inp = h("input", { type: "text", placeholder: t("Новый пункт"), "aria-label": t("Новый пункт"), enterkeyhint: "done", autocomplete: "off" });
   const kind = h("button", { type: "button", class: "kind", "aria-label": newKind ? t("Задача") : t("Заметка"), onclick: () => { newKind = !newKind; kind.textContent = newKind ? "☐" : "•"; kind.setAttribute("aria-label", newKind ? t("Задача") : t("Заметка")); } }, newKind ? "☐" : "•");
   const form = h("form", { class: "comp", onsubmit: e => {
     e.preventDefault();
     const v = inp.value.trim();
     if (!v) return;
-    const hd = /^(#{1,6})\s+(\S.*)$/.exec(v);
-    cur.items.push(hd ? { text: hd[2], check: null, heading: hd[1].length, children: [] } : { text: v, check: newKind ? false : null, children: [] });
-    cur.edit = null; commit(); render();
+    add(v, /^(#{1,6})\s+(\S.*)$/.exec(v)); render();
     const f = document.querySelector(".comp input"); f.focus(); f.scrollIntoView({ block: "end" });
   } }, kind, inp, h("button", { class: "add", "aria-label": t("Добавить") }, "+"));
-  return [h("main", {}, cur.items.length ? ul : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу."))), form];
+  return form;
 }
 
 // --- document sheet ---
@@ -289,7 +295,12 @@ function docScreen() {
     return [h("main", {}, ta)];
   }
   const blocks = docNodes(cur.text, line => { cur.text = docToggle(cur.text, line); queue(() => put(cur.name + ".md", cur.text)); render(); });
-  return [h("main", {}, blocks.length ? h("article", { class: "doc" }, blocks) : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу.")))];
+  // a document gets a markdown line at its end: "- text", "- [ ] text" or the "# heading" as typed
+  const form = composer((v, hd) => {
+    cur.text = cur.text.replace(/\s+$/, "") + (cur.text.trim() ? "\n" : "") + (hd ? v : (newKind ? "- [ ] " : "- ") + v);
+    queue(() => put(cur.name + ".md", cur.text));
+  });
+  return [h("main", {}, blocks.length ? h("article", { class: "doc" }, blocks) : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу."))), form];
 }
 
 function sheetScreen() {
@@ -411,9 +422,9 @@ function open() {
   if (!meta) { cur = null; if (m) location.hash = "#/"; return route(); }
   const body = text(name + ".md");
   const add = addOnOpen; addOnOpen = false;
-  cur = { name, mode: meta.mode, edit: meta.mode == "doc" ? add : null, ...(meta.mode == "doc" ? { text: body } : { items: parse(body) }) };
+  cur = { name, mode: meta.mode, edit: meta.mode == "doc" ? false : null, ...(meta.mode == "doc" ? { text: body } : { items: parse(body) }) };
   sheetScreen(); paintStrip();
-  if (add) document.querySelector(".comp input, .doc-ta")?.focus();
+  if (add) document.querySelector(".comp input")?.focus();
 }
 
 async function boot() {
