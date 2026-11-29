@@ -149,10 +149,14 @@ function column(s, r) { // a sheet with its whole content; checkboxes work in pl
     body.replaceChildren(ul);
   };
   paint();
+  // tap anywhere in the column (not a checkbox or a link) opens the sheet; "+" at the bottom opens it ready to add
+  press(body, e => { if (!e.target.closest(".cb, a")) openSheet(s.name); }, () => sheetMenuDialog(s.name, true));
+  const add = h("button", { class: "col-add", type: "button", onclick: () => { addOnOpen = true; openSheet(s.name); } }, "+ " + t("Новый пункт"));
   const head = press(h("button", { class: "col-h", type: "button" }, h("span", { class: "ic" }, sheetIcon(s.icon, doc ? "📄" : "☑")),
     h("span", { class: "col-t" }, h("b", {}, s.name))), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
-  return h("section", { class: "col", style: colorOf(s, r) && `--c:${colorOf(s, r)}` }, head, body);
+  return h("section", { class: "col", style: colorOf(s, r) && `--c:${colorOf(s, r)}` }, head, body, add);
 }
+let addOnOpen = false; // set by a kanban column's "+": the sheet opens with the add field focused (a document — in edit mode)
 
 function homeScreen() {
   cur = null; repaintSearch = null;
@@ -406,8 +410,10 @@ function open() {
   flush();
   if (!meta) { cur = null; if (m) location.hash = "#/"; return route(); }
   const body = text(name + ".md");
-  cur = { name, mode: meta.mode, edit: meta.mode == "doc" ? false : null, ...(meta.mode == "doc" ? { text: body } : { items: parse(body) }) };
+  const add = addOnOpen; addOnOpen = false;
+  cur = { name, mode: meta.mode, edit: meta.mode == "doc" ? add : null, ...(meta.mode == "doc" ? { text: body } : { items: parse(body) }) };
   sheetScreen(); paintStrip();
+  if (add) document.querySelector(".comp input, .doc-ta")?.focus();
 }
 
 async function boot() {
