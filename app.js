@@ -62,7 +62,7 @@ async function flush() {
   if (f) { await f(); schedSync(); }
 }
 addEventListener("pagehide", flush);
-document.addEventListener("visibilitychange", () => document.hidden && flush());
+document.addEventListener("visibilitychange", () => document.hidden ? flush() : doSync()); // back to the app: sync (and renew the sign-in if it ran out)
 
 // ---------- sync ----------
 let syncing = false, status = "", syncTimer;
@@ -76,13 +76,23 @@ function paintStrip() {
   else if (status == "auth") strip.append(t("Сеанс Google истёк. Войдите снова, чтобы продолжить синхронизацию."), h("button", { class: "b main", onclick: auth.login }, t("Войти снова")));
   else if (status == "error") strip.append(t("Не удалось синхронизировать"));
 }
+// the Google token lives an hour: renew it by a quick redirect through Google (no screens when the user is signed in there),
+// but not while something is being typed or a dialog is open — the next sync tries again
+async function renew() {
+  if (!auth.canRenew()) { status = "auth"; return paintStrip(); }
+  if (document.hidden || cur?.edit || document.querySelector("dialog") || document.activeElement?.matches("input, textarea")) return;
+  await flush();
+  auth.login(true);
+}
 async function doSync() {
   if (syncing || !auth.signedIn() || !navigator.onLine) return;
+  if (auth.expired()) return renew();
   syncing = true; status = "busy"; paintStrip();
   await flush();
   const r = await runSync(auth.getToken);
   syncing = false;
   status = r.ok ? "ok" : r.reason == "unavailable" ? "" : r.reason;
+  if (status == "auth") { status = ""; renew(); } // a 401 mid-sync
   paintStrip();
   if (r.changed) { const was = cur; await load(); if (!pending && !was?.edit) repaintSearch && location.hash == "#/search" ? repaintSearch() : open(); }
 }
@@ -433,8 +443,7 @@ async function boot() {
   open();
 }
 
-if (auth.isSilentFrame()) auth.answerParent();
-else {
+{
   addEventListener("hashchange", open);
   await boot();
   doSync();
