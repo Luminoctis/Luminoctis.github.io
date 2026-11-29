@@ -135,7 +135,7 @@ function press(el, tap, long) {
   return el;
 }
 
-let kbX = 0; // horizontal position of the kanban, kept over redraws (sync, back from a sheet)
+const kbPos = { y: 0, x: {} }; // kanban scroll: page down, each row sideways (by row index); kept over redraws (sync, back from a sheet)
 function column(s, r) { // a sheet with its whole content; checkboxes work in place
   const doc = s.mode == "doc", file = s.name + ".md", body = h("div", { class: "col-b" });
   const paint = () => {
@@ -150,7 +150,7 @@ function column(s, r) { // a sheet with its whole content; checkboxes work in pl
   };
   paint();
   const head = press(h("button", { class: "col-h", type: "button" }, h("span", { class: "ic" }, sheetIcon(s.icon, doc ? "📄" : "☑")),
-    h("span", { class: "col-t" }, h("b", {}, s.name), r.name && h("small", {}, r.name))), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
+    h("span", { class: "col-t" }, h("b", {}, s.name))), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
   return h("section", { class: "col", style: colorOf(s, r) && `--c:${colorOf(s, r)}` }, head, body);
 }
 
@@ -165,7 +165,7 @@ function homeScreen() {
       h("span", { class: "sub" }, doc ? t("Документ") : n ? t("Задач: {0}", n) : "")), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
   };
   const main = !sheets.length ? h("main", {}, h("div", { class: "hint" }, h("b", {}, t("Листов пока нет")), t("Создайте первый лист кнопкой «+».")))
-    : kb ? h("main", { class: "kb", onscroll: e => { kbX = e.target.scrollLeft; } }, sheets.map(([s, r]) => column(s, r)))
+    : kb ? kanban()
     : h("main", {}, layout.rows.filter(r => r.sheets.length).map(r =>
       h("section", { class: "row", style: COLORS[r.color] && `--c:${COLORS[r.color]}` },
         r.name && h("h2", {}, h("i", { class: "rdot" }), r.name),
@@ -173,7 +173,15 @@ function homeScreen() {
   show(bar("Luminoctis", { acts: [ib(h("i", { class: "zi", style: "--z:url(icons/search.svg)" }), t("Поиск"), () => { location.hash = "#/search"; }, "search"),
     ib(kb ? "▦" : "▥", kb ? t("Плитки") : t("Канбан"), () => { store("lumi-view", kb ? "tiles" : "kanban"); homeScreen(); paintStrip(); }, "view"),
     ib("+", t("Новый лист"), newSheetDialog), ib("⋯", t("Меню"), menuDialog)] }), strip, main);
-  if (kb) main.scrollLeft = kbX;
+  if (kb) { main.scrollTop = kbPos.y; main.querySelectorAll(".kb-row").forEach(e => { e.scrollLeft = kbPos.x[e.dataset.i] ?? 0; }); }
+}
+// rows go down the page like on the computer; each row scrolls sideways, one column per swipe
+function kanban() {
+  const rows = layout.rows.map((r, i) => [r, i]).filter(([r]) => r.sheets.length);
+  return h("main", { class: "kb" + (rows.length == 1 ? " one" : ""), onscroll: e => { if (e.target.classList.contains("kb")) kbPos.y = e.target.scrollTop; } }, rows.map(([r, i]) =>
+    h("section", { class: "row", style: COLORS[r.color] && `--c:${COLORS[r.color]}` },
+      r.name && h("h2", {}, h("i", { class: "rdot" }), r.name),
+      h("div", { class: "kb-row", "data-i": i, onscroll: e => { kbPos.x[i] = e.target.scrollLeft; } }, r.sheets.map(s => column(s, r))))));
 }
 
 // ---------- search: sheet names and item/document text, case-insensitive, no index ----------
