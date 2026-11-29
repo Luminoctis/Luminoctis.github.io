@@ -5,6 +5,13 @@ import * as db from "./db.js";
 import * as auth from "./auth.js";
 import { runSync } from "./sync.js";
 
+// высота оболочки = видимая часть экрана (над клавиатурой); после скрытия клавиатуры Firefox на Android не всегда пересчитывает dvh, поэтому меряем сами
+const vv = window.visualViewport, root = document.documentElement;
+const fit = () => { root.style.setProperty("--app-h", `${vv ? vv.height : innerHeight}px`); root.style.setProperty("--app-top", `${vv ? vv.offsetTop : 0}px`); };
+vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit); addEventListener("resize", fit);
+addEventListener("focusout", () => setTimeout(fit, 350)); // клавиатура убирается позже, чем теряется фокус
+fit();
+
 // ---------- language: ?lang= (for tests) or the phone's language; Russian keys are the ru text itself ----------
 const lang = (() => {
   for (const l of [new URLSearchParams(location.search).get("lang"), ...navigator.languages]) {

@@ -10,7 +10,7 @@
   :root { --bg: #f4f5fa; --surface: #ffffff; --fg: #1f2335; --muted: #4a5173; --dim: #8a90ab; --accent: #3d6bd6; --danger: #c4344f; }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; min-height: 100%; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
   background: radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%), var(--bg);
   background-attachment: fixed; color: var(--fg); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -21,7 +21,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: var(--accent); }
 [hidden] { display: none !important; }
 
-#app { display: flex; flex-direction: column; min-height: 100dvh; max-width: 760px; margin: 0 auto; }
+/* оболочка на весь видимый экран: высоту и сдвиг задаёт app.js по visualViewport (Firefox на Android после скрытия клавиатуры не пересчитывал dvh — низ оставался чёрным) */
+#app { position: fixed; left: 0; right: 0; top: var(--app-top, 0px); height: var(--app-h, 100%); display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }
 .bar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; min-height: 56px;
   padding: calc(var(--sa-top) + 4px) 8px 4px; background: var(--glass); backdrop-filter: blur(24px) saturate(1.2);
@@ -39,7 +40,7 @@ a { color: var(--accent); }
 .strip { margin: 8px 12px 0; padding: 9px 12px; border-radius: 12px; font-size: 14px; color: var(--muted); background: var(--glass); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .strip:empty { display: none; }
 .strip.warn { border-color: var(--danger); }
-main { flex: 1; padding: 12px 12px 24px; }
+main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 24px; }
 .hint { color: var(--dim); text-align: center; padding: 40px 16px; }
 .hint b { display: block; color: var(--muted); font-size: 17px; margin-bottom: 6px; }
 
@@ -95,7 +96,7 @@ main { flex: 1; padding: 12px 12px 24px; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 10px; }
 .tools .b { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .comp {
-  position: sticky; bottom: 0; display: flex; gap: 6px; padding: 8px 8px calc(var(--sa-bot) + 8px); background: var(--glass); backdrop-filter: blur(24px); border-top: 1px solid var(--line);
+  flex-shrink: 0; display: flex; gap: 6px; padding: 8px 8px calc(var(--sa-bot) + 8px); background: var(--glass); backdrop-filter: blur(24px); border-top: 1px solid var(--line);
 }
 .comp input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); outline: none; }
 .comp input:focus { border-color: var(--accent); }
@@ -109,7 +110,7 @@ main { flex: 1; padding: 12px 12px 24px; }
 .doc p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dli { display: flex; align-items: flex-start; padding-inline-start: calc(var(--d) * 22px); overflow-wrap: anywhere; }
 .dli .tx { padding: 10px 6px; }
-.doc-ta { min-height: calc(100dvh - 150px); line-height: 1.5; }
+.doc-ta { min-height: 60vh; line-height: 1.5; }
 
 /* dialogs */
 dialog { width: min(92vw, 420px); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--fg); padding: 18px; }

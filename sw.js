@@ -1,5 +1,5 @@
 // Offline cache for the whole app. VERSION is stamped by dev/build-app.ps1 (hash of the files): a new build = new cache.
-const VERSION = "4c9fc343cb09";
+const VERSION = "e6aa3f4680c3";
 const FILES = ["./", "index.html", "style.css", "app.js", "db.js", "auth.js", "sync.js", "l10n.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "core/notes-core.mjs", "core/drive-api.mjs", "core/drive-sync.mjs"];
 
