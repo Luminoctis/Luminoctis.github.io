@@ -1,0 +1,310 @@
+// LumiNotes on the phone: rows and sheets from boards.json, list sheets and document sheets, stored in IndexedDB.
+import { parse, serialize, normalizeLayout, inline, docBlocks, docToggle, cleanName, COLORS } from "./core/notes-core.mjs";
+import { STRINGS } from "./l10n.js";
+import * as db from "./db.js";
+import * as auth from "./auth.js";
+import { runSync } from "./sync.js";
+
+// ---------- language: ?lang= (for tests) or the phone's language; Russian keys are the ru text itself ----------
+const lang = (() => {
+  for (const l of [new URLSearchParams(location.search).get("lang"), ...navigator.languages]) {
+    const c = l?.toLowerCase().split("-")[0];
+    if (c == "ru" || STRINGS[c]) return c;
+  }
+  return "en";
+})();
+const t = (k, ...a) => (STRINGS[lang]?.[k] ?? k).replace(/\{(\d+)\}/g, (_, i) => a[i]);
+document.documentElement.lang = lang;
+document.documentElement.dir = lang == "ar" ? "rtl" : "ltr";
+
+// ---------- tiny DOM helper ----------
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k == "class") e.className = v;
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kids.flat(9).filter(x => x != null && x !== false));
+  return e;
+};
+const tok = k => k.t == "text" ? k.s : k.t == "code" ? h("code", {}, k.s)
+  : k.t == "a" ? h("a", { href: k.href, target: "_blank", rel: "noopener noreferrer" }, ...k.c.map(tok))
+  : h({ b: "strong", i: "em", s: "del" }[k.t], {}, ...k.c.map(tok));
+const inl = s => inline(s).map(tok);
+
+// ---------- data ----------
+let files = new Map(), layout, cur = null, strip = h("div", { class: "strip" }), newKind = false; // newKind: composer adds a task
+const sheetNames = () => [...files.keys()].filter(n => n.endsWith(".md")).map(n => n.slice(0, -3));
+const text = n => files.get(n)?.text ?? "";
+async function load() {
+  files = new Map((await db.allFiles()).map(f => [f.name, f]));
+  let raw = null;
+  try { raw = JSON.parse(text("boards.json") || "null"); } catch { /* broken layout: rebuilt from the files */ }
+  layout = normalizeLayout(raw, sheetNames());
+}
+const put = async (name, body) => { files.set(name, { name, text: body, mtime: Date.now() }); await db.putFile(name, body); };
+const putLayout = () => put("boards.json", JSON.stringify(layout, null, 1));
+
+let timer, pending;
+const queue = fn => { pending = fn; clearTimeout(timer); timer = setTimeout(flush, 300); };
+async function flush() {
+  clearTimeout(timer);
+  const f = pending; pending = null;
+  if (f) { await f(); schedSync(); }
+}
+addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => document.hidden && flush());
+
+// ---------- sync ----------
+let syncing = false, status = "", syncTimer;
+const schedSync = () => { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 3000); };
+function paintStrip() {
+  const warn = status == "auth" || status == "error";
+  strip.className = "strip" + (warn ? " warn" : "");
+  strip.replaceChildren();
+  if (!navigator.onLine) strip.append(t("Нет сети — показаны сохранённые заметки"));
+  else if (status == "busy") strip.append(t("Синхронизируется…"));
+  else if (status == "auth") strip.append(t("Сеанс Google истёк. Войдите снова, чтобы продолжить синхронизацию."), h("button", { class: "b main", onclick: auth.login }, t("Войти снова")));
+  else if (status == "error") strip.append(t("Не удалось синхронизировать"));
+}
+async function doSync() {
+  if (syncing || !auth.signedIn() || !navigator.onLine) return;
+  syncing = true; status = "busy"; paintStrip();
+  await flush();
+  const r = await runSync(auth.getToken);
+  syncing = false;
+  status = r.ok ? "ok" : r.reason == "unavailable" ? "" : r.reason;
+  paintStrip();
+  if (r.changed) { const was = cur; await load(); if (!pending && !was?.edit) open(); }
+}
+addEventListener("online", () => { paintStrip(); doSync(); });
+addEventListener("offline", paintStrip);
+
+// ---------- screens ----------
+const app = document.getElementById("app");
+const show = (...nodes) => { app.replaceChildren(...nodes); };
+const bar = (title, { back, acts = [] } = {}) => h("header", { class: "bar" },
+  back && h("button", { class: "ib flip", "aria-label": t("Назад"), onclick: () => { location.hash = "#/"; } }, "‹"),
+  h("h1", {}, !back && h("img", { src: "icons/icon-192.png", alt: "" }), title), ...acts);
+const ib = (glyph, label, fn, cls = "") => h("button", { class: "ib " + cls, "aria-label": label, onclick: fn }, glyph);
+const openTasks = items => items.reduce((n, i) => n + (i.check === false) + openTasks(i.children ?? []), 0);
+
+function loginScreen() {
+  show(h("div", { class: "login" },
+    h("img", { src: "icons/icon-192.png", alt: "" }), h("h1", {}, "Luminoctis"),
+    h("p", {}, t("Заметки хранятся в вашем Google Диске, в папке Luminoctis. Приложение видит только свои файлы.")),
+    h("button", { class: "b main", id: "login", onclick: auth.login }, t("Войти через Google"))));
+}
+
+function homeScreen() {
+  cur = null;
+  const sheets = layout.rows.flatMap(r => r.sheets);
+  const card = (s, r) => {
+    const doc = s.mode == "doc", n = doc ? 0 : openTasks(parse(text(s.name + ".md")));
+    const color = COLORS[s.color] ?? COLORS[r.color];
+    return h("a", { class: "card", href: "#/s/" + encodeURIComponent(s.name), style: color && `--c:${color}` },
+      h("span", { class: "ic" }, s.icon && !s.icon.includes("://") ? s.icon : doc ? "📄" : "☑"),
+      h("span", { class: "nm" }, s.name),
+      h("span", { class: "sub" }, doc ? t("Документ") : n ? t("Задач: {0}", n) : ""));
+  };
+  show(
+    bar("Luminoctis", { acts: [ib("+", t("Новый лист"), newSheetDialog), ib("⋯", t("Меню"), menuDialog)] }), strip,
+    h("main", {}, sheets.length ? layout.rows.filter(r => r.sheets.length).map(r =>
+      h("section", { class: "row", style: COLORS[r.color] && `--c:${COLORS[r.color]}` },
+        r.name && h("h2", {}, h("i", { class: "rdot" }), r.name),
+        h("div", { class: "cards" }, r.sheets.map(s => card(s, r)))))
+      : h("div", { class: "hint" }, h("b", {}, t("Листов пока нет")), t("Создайте первый лист кнопкой «+»."))));
+}
+
+// --- list sheet ---
+const listAt = p => p.slice(0, -1).reduce((l, i) => l[i].children, cur.items);
+const commit = () => queue(() => put(cur.name + ".md", serialize(cur.items)));
+const today = () => new Date().toISOString().slice(0, 10);
+
+function itemRow(it, p, d) {
+  const key = p.join("."), ed = cur.edit === key, idx = p.at(-1), list = listAt(p);
+  const set = (fn) => { fn(); commit(); render(); };
+  const mkChips = () => [it.start && h("span", { class: "chip" }, "🛫 " + it.start), it.due && h("span", { class: "chip" + (it.due < today() && it.check === false ? " late" : "") }, "📅 " + it.due)];
+  const chips = mkChips();
+  let body;
+  if (ed) {
+    const ta = h("textarea", { class: "ta", rows: 1, "aria-label": t("Правка"), oninput: () => { it.text = ta.value; size(ta); commit(); } });
+    ta.value = it.text;
+    const prev = list[idx - 1], isH = !!it.heading;
+    const b = (label, fn, cls = "") => h("button", { class: "b " + cls, type: "button", onpointerdown: e => e.preventDefault(), onclick: fn }, label);
+    const chipBox = h("div", { class: "chips" }, chips);
+    const dateRow = (key, icon, label) => { // native date field; empty = no date (serialize drops it)
+      const inp = h("input", { type: "date", class: "date", "aria-label": label, value: it[key] ?? "", oninput: () => { inp.value ? it[key] = inp.value : delete it[key]; chipBox.replaceChildren(...mkChips()); commit(); } });
+      return h("div", { class: "drow" }, h("span", {}, icon + " " + label), inp,
+        h("button", { class: "b clr", type: "button", "aria-label": t("Очистить дату"), onpointerdown: e => e.preventDefault(), onclick: () => { inp.value = ""; inp.dispatchEvent(new Event("input")); } }, "✕"));
+    };
+    body = h("div", { class: "body" }, ta, chipBox, !isH && h("div", { class: "dates" }, dateRow("start", "🛫", t("Начало")), dateRow("due", "📅", t("Срок"))), h("div", { class: "tools" },
+      !isH && prev && !prev.heading && b(t("Вложить"), () => set(() => { list.splice(idx, 1); prev.children.push(it); cur.edit = [...p.slice(0, -1), idx - 1, prev.children.length - 1].join("."); }), "indent"),
+      !isH && p.length > 1 && b(t("Вынести"), () => set(() => { list.splice(idx, 1); const pp = p.slice(0, -1); listAt(pp).splice(pp.at(-1) + 1, 0, it); cur.edit = [...pp.slice(0, -1), pp.at(-1) + 1].join("."); }), "outdent"),
+      !isH && b(it.check == null ? t("Задача") : t("Заметка"), () => set(() => { it.check = it.check == null ? false : null; }), "kind"),
+      b(t("Удалить"), () => set(() => { list.splice(idx, 1); cur.edit = null; }), "danger del"),
+      b(t("Готово"), () => set(() => { if (!it.text.trim()) list.splice(idx, 1); cur.edit = null; }), "main done-btn")));
+    queueMicrotask(() => { size(ta); ta.focus(); });
+  } else {
+    body = h("div", { class: "body" }, h("div", { class: "tx", tabindex: 0, onclick: e => { if (!e.target.closest("a")) { cur.edit = key; render(); } } }, ...inl(it.text), chips));
+  }
+  const cb = it.check != null ? h("button", { class: "cb", role: "checkbox", "aria-checked": String(it.check), onclick: () => set(() => { it.check = !it.check; }) }, h("i"))
+    : it.heading ? null : h("span", { class: "dot" });
+  return h("li", { class: "it" + (it.heading ? " hd h" + it.heading : "") + (it.check ? " done" : ""), style: `--d:${d}` }, h("div", { class: "line" }, cb, body));
+}
+const size = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 4 + "px"; };
+
+function listScreen() {
+  const ul = h("ul", { class: "items" });
+  const walk = (list, base, d) => list.forEach((it, i) => { const p = [...base, i]; ul.append(itemRow(it, p, d)); walk(it.children ?? [], p, d + 1); });
+  walk(cur.items, [], 0);
+  const inp = h("input", { type: "text", placeholder: t("Новый пункт"), "aria-label": t("Новый пункт"), enterkeyhint: "done", autocomplete: "off" });
+  const kind = h("button", { type: "button", class: "kind", "aria-label": newKind ? t("Задача") : t("Заметка"), onclick: () => { newKind = !newKind; kind.textContent = newKind ? "☐" : "•"; kind.setAttribute("aria-label", newKind ? t("Задача") : t("Заметка")); } }, newKind ? "☐" : "•");
+  const form = h("form", { class: "comp", onsubmit: e => {
+    e.preventDefault();
+    const v = inp.value.trim();
+    if (!v) return;
+    const hd = /^(#{1,6})\s+(\S.*)$/.exec(v);
+    cur.items.push(hd ? { text: hd[2], check: null, heading: hd[1].length, children: [] } : { text: v, check: newKind ? false : null, children: [] });
+    cur.edit = null; commit(); render();
+    const f = document.querySelector(".comp input"); f.focus(); f.scrollIntoView({ block: "end" });
+  } }, kind, inp, h("button", { class: "add", "aria-label": t("Добавить") }, "+"));
+  return [h("main", {}, cur.items.length ? ul : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу."))), form];
+}
+
+// --- document sheet ---
+function docScreen() {
+  if (cur.edit) {
+    const ta = h("textarea", { class: "doc-ta", "aria-label": t("Правка"), oninput: () => { cur.text = ta.value; queue(() => put(cur.name + ".md", cur.text)); } });
+    ta.value = cur.text;
+    return [h("main", {}, ta)];
+  }
+  const cb = (b) => h("button", { class: "cb", role: "checkbox", "aria-checked": String(b.check), onclick: () => { cur.text = docToggle(cur.text, b.line); queue(() => put(cur.name + ".md", cur.text)); render(); } }, h("i"));
+  const lines = s => s.split("\n").flatMap((l, i) => i ? [h("br"), ...inl(l)] : inl(l));
+  const blocks = docBlocks(cur.text).map(b => b.k == "h" ? h("h" + b.n, {}, ...inl(b.text))
+    : b.k == "p" ? h("p", {}, ...lines(b.text))
+    : h("div", { class: "dli" + (b.check ? " done" : ""), style: `--d:${b.depth}` }, b.check != null ? cb(b) : h("span", { class: "dot" }), h("div", { class: "tx" }, ...lines(b.text))));
+  return [h("main", {}, blocks.length ? h("article", { class: "doc" }, blocks) : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу.")))];
+}
+
+function sheetScreen() {
+  const doc = cur.mode == "doc";
+  const acts = [...(doc ? [h("button", { class: "ib txt", onclick: () => { cur.edit = !cur.edit; if (!cur.edit) flush(); render(); } }, cur.edit ? t("Готово") : t("Правка"))] : []),
+    ib("⋯", t("Меню"), sheetMenuDialog, "sheet-menu")];
+  show(bar(cur.name, { back: true, acts }), strip, ...(doc ? docScreen() : listScreen()));
+}
+function render() { const y = scrollY; cur ? sheetScreen() : route(); scrollTo(0, y); }
+
+// ---------- dialogs ----------
+function dialog(...kids) {
+  const d = h("dialog", {}, ...kids);
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+function newSheetDialog() {
+  const inp = h("input", { type: "text", name: "name", placeholder: t("Название"), "aria-label": t("Название"), autocomplete: "off", required: true }), err = h("div", { class: "err" });
+  const seg = (v, label, on) => h("label", {}, h("input", { type: "radio", name: "mode", value: v, checked: on }), label);
+  const d = dialog(h("h3", {}, t("Новый лист")), h("form", { method: "dialog", onsubmit: async e => {
+    e.preventDefault();
+    const name = cleanName(inp.value), doc = e.target.mode.value == "doc";
+    if (!name) return;
+    if (sheetNames().some(n => n.toLowerCase() == name.toLowerCase())) { err.textContent = t("Лист с таким именем уже есть"); return; }
+    await put(name + ".md", "");
+    layout.rows.at(-1).sheets.push({ name, color: null, width: null, height: null, ...(doc && { mode: "doc" }) });
+    await putLayout(); schedSync();
+    d.close();
+    location.hash = "#/s/" + encodeURIComponent(name);
+  } }, inp, h("div", { class: "seg" }, seg("list", t("Список"), true), seg("doc", t("Документ"), false)), err,
+  h("div", { class: "acts" }, h("button", { class: "b", type: "button", onclick: () => d.close() }, t("Отмена")), h("button", { class: "b main" }, t("Создать")))));
+  inp.focus();
+}
+// ---- rename / delete the open sheet (a rename is "delete old + create new" for Drive sync) ----
+function sheetMenuDialog() {
+  const last = sheetNames().length <= 1, name = cur.name;
+  const d = dialog(h("h3", {}, name), h("div", { class: "menu" },
+    h("button", { class: "b", id: "rename", onclick: () => { d.close(); renameDialog(name); } }, t("Переименовать")),
+    h("button", { class: "b danger", id: "delete", disabled: last, onclick: () => { d.close(); deleteDialog(name); } }, t("Удалить")),
+    last && h("p", {}, t("Последний лист удалить нельзя")),
+    h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")))));
+}
+function renameDialog(from) {
+  const inp = h("input", { type: "text", name: "name", value: from, "aria-label": t("Название"), autocomplete: "off", required: true }), err = h("div", { class: "err" });
+  const d = dialog(h("h3", {}, t("Переименовать")), h("form", { method: "dialog", onsubmit: async e => {
+    e.preventDefault();
+    const to = cleanName(inp.value);
+    if (!to || to == from) return d.close();
+    if (sheetNames().some(n => n != from && n.toLowerCase() == to.toLowerCase())) { err.textContent = t("Лист с таким именем уже есть"); return; }
+    d.close();
+    await renameSheet(from, to);
+    location.replace("#/s/" + encodeURIComponent(to));
+  } }, inp, err, h("div", { class: "acts" }, h("button", { class: "b", type: "button", onclick: () => d.close() }, t("Отмена")), h("button", { class: "b main" }, t("Сохранить")))));
+  inp.select();
+}
+function deleteDialog(name) {
+  const d = dialog(h("h3", {}, t("Удалить лист «{0}»?", name)), h("p", { class: "note" }, t("Лист будет удалён и из Google Диска.")),
+    h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")),
+      h("button", { class: "b main danger-fill", id: "delete-yes", onclick: async () => { d.close(); await deleteSheet(name); location.hash = "#/"; } }, t("Удалить"))));
+}
+async function renameSheet(from, to) {
+  await flush(); // pending edits go to the old file first
+  const body = text(from + ".md");
+  await put(to + ".md", body);
+  files.delete(from + ".md"); await db.delFile(from + ".md");
+  for (const r of layout.rows) for (const s of r.sheets) if (s.name == from) s.name = to;
+  await putLayout(); schedSync();
+}
+async function deleteSheet(name) {
+  if (sheetNames().length <= 1) return; // the last sheet stays
+  await flush(); pending = null;
+  files.delete(name + ".md"); await db.delFile(name + ".md");
+  for (const r of layout.rows) r.sheets = r.sheets.filter(s => s.name != name);
+  layout.rows = layout.rows.filter(r => r.sheets.length);
+  await putLayout(); schedSync();
+}
+function menuDialog() {
+  const d = dialog(h("h3", {}, t("Меню")), h("div", { class: "menu" },
+    auth.signedIn()
+      ? [h("button", { class: "b", id: "sync-now", onclick: () => { d.close(); doSync(); } }, t("Синхронизировать")),
+         h("button", { class: "b danger", id: "logout", onclick: async () => { await auth.logout(); d.close(); boot(); } }, t("Выйти из Google"))]
+      : h("button", { class: "b main", onclick: auth.login }, t("Войти через Google")),
+    h("p", {}, t("Заметки остаются на этом телефоне и в вашем Google Диске.")),
+    h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")))));
+}
+
+// ---------- routing ----------
+function route() { // home or login
+  if (!auth.signedIn() && !files.size) loginScreen(); else homeScreen();
+  paintStrip();
+}
+function open() {
+  const m = /^#\/s\/(.+)$/.exec(location.hash);
+  const name = m && decodeURIComponent(m[1]), meta = name && layout.rows.flatMap(r => r.sheets).find(s => s.name == name);
+  flush();
+  if (!meta) { cur = null; if (m) location.hash = "#/"; return route(); }
+  const body = text(name + ".md");
+  cur = { name, mode: meta.mode, edit: meta.mode == "doc" ? false : null, ...(meta.mode == "doc" ? { text: body } : { items: parse(body) }) };
+  sheetScreen(); paintStrip();
+}
+
+async function boot() {
+  if (auth.takeRedirect()) status = "";
+  await load();
+  open();
+}
+
+if (auth.isSilentFrame()) auth.answerParent();
+else {
+  addEventListener("hashchange", open);
+  await boot();
+  doSync();
+  setInterval(doSync, 5 * 60000);
+  if ("serviceWorker" in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => had && !cur?.edit && location.reload());
+  }
+}
