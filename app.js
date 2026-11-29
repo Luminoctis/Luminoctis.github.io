@@ -111,8 +111,10 @@ const openTasks = items => items.reduce((n, i) => n + (i.check === false) + open
 function loginScreen() {
   show(h("div", { class: "login" },
     h("img", { src: "icons/icon-192.png", alt: "" }), h("h1", {}, "Luminoctis"),
+    h("p", { class: "lead" }, t("LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.")),
     h("p", {}, t("Заметки хранятся в вашем Google Диске, в папке Luminoctis. Приложение видит только свои файлы.")),
-    h("button", { class: "b main", id: "login", onclick: auth.login }, t("Войти через Google"))));
+    h("button", { class: "b main", id: "login", onclick: auth.login }, t("Войти через Google")),
+    h("nav", { class: "links" }, h("a", { href: "privacy.html" }, t("Политика конфиденциальности")), h("a", { href: "https://github.com/Luminoctis/Luminoctis", target: "_blank", rel: "noopener" }, t("О моде Luminoctis")))));
 }
 
 const ZEN_ICON = "chrome://browser/skin/zen-icons/selectable/"; // Zen's built-in set, copied to icons/zen/

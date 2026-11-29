@@ -54,7 +54,10 @@ export const STRINGS = {
                "Плитки":  "Mosaicos",
                "Канбан":  "Kanban",
                "Поиск":  "Buscar",
-               "Ничего не найдено":  "No se encontró nada"
+               "Ничего не найдено":  "No se encontró nada",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — las notas del mod Luminoctis para Zen Browser — en tu teléfono. Listas, tareas y documentos se sincronizan con tu ordenador a través de tu propio Google Drive.",
+               "Политика конфиденциальности":  "Política de privacidad",
+               "О моде Luminoctis":  "Acerca del mod Luminoctis"
            },
     "fr":  {
                "Войти через Google":  "Se connecter avec Google",
@@ -110,7 +113,10 @@ export const STRINGS = {
                "Плитки":  "Tuiles",
                "Канбан":  "Kanban",
                "Поиск":  "Rechercher",
-               "Ничего не найдено":  "Aucun résultat"
+               "Ничего не найдено":  "Aucun résultat",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — les notes du mod Luminoctis pour Zen Browser — sur votre téléphone. Listes, tâches et documents sont synchronisés avec votre ordinateur via votre propre Google Drive.",
+               "Политика конфиденциальности":  "Politique de confidentialité",
+               "О моде Luminoctis":  "À propos du mod Luminoctis"
            },
     "pt":  {
                "Войти через Google":  "Entrar com o Google",
@@ -166,7 +172,10 @@ export const STRINGS = {
                "Плитки":  "Blocos",
                "Канбан":  "Kanban",
                "Поиск":  "Pesquisar",
-               "Ничего не найдено":  "Nada encontrado"
+               "Ничего не найдено":  "Nada encontrado",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — as notas do mod Luminoctis para o Zen Browser — no seu telefone. Listas, tarefas e documentos são sincronizados com o computador pelo seu próprio Google Drive.",
+               "Политика конфиденциальности":  "Política de privacidade",
+               "О моде Luminoctis":  "Sobre o mod Luminoctis"
            },
     "id":  {
                "Войти через Google":  "Masuk dengan Google",
@@ -222,7 +231,10 @@ export const STRINGS = {
                "Плитки":  "Ubin",
                "Канбан":  "Kanban",
                "Поиск":  "Cari",
-               "Ничего не найдено":  "Tidak ada hasil"
+               "Ничего не найдено":  "Tidak ada hasil",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — catatan dari mod Luminoctis untuk Zen Browser — di ponsel Anda. Daftar, tugas, dan dokumen disinkronkan dengan komputer melalui Google Drive Anda sendiri.",
+               "Политика конфиденциальности":  "Kebijakan privasi",
+               "О моде Luminoctis":  "Tentang mod Luminoctis"
            },
     "ja":  {
                "Войти через Google":  "Google でログイン",
@@ -278,7 +290,10 @@ export const STRINGS = {
                "Плитки":  "タイル",
                "Канбан":  "カンバン",
                "Поиск":  "検索",
-               "Ничего не найдено":  "見つかりませんでした"
+               "Ничего не найдено":  "見つかりませんでした",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — Zen ブラウザ用 Luminoctis MOD のメモ — をスマートフォンで。リスト、タスク、ドキュメントはあなた自身の Google ドライブを通じてパソコンと同期されます。",
+               "Политика конфиденциальности":  "プライバシーポリシー",
+               "О моде Luminoctis":  "Luminoctis MOD について"
            },
     "en":  {
                "Войти через Google":  "Sign in with Google",
@@ -334,7 +349,10 @@ export const STRINGS = {
                "Плитки":  "Tiles",
                "Канбан":  "Kanban",
                "Поиск":  "Search",
-               "Ничего не найдено":  "Nothing found"
+               "Ничего не найдено":  "Nothing found",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — the notes of the Luminoctis mod for Zen Browser — on your phone. Lists, tasks and documents are synced with your computer through your own Google Drive.",
+               "Политика конфиденциальности":  "Privacy policy",
+               "О моде Luminoctis":  "About the Luminoctis mod"
            },
     "zh":  {
                "Войти через Google":  "使用 Google 登录",
@@ -390,7 +408,10 @@ export const STRINGS = {
                "Плитки":  "磁贴",
                "Канбан":  "看板",
                "Поиск":  "搜索",
-               "Ничего не найдено":  "未找到任何内容"
+               "Ничего не найдено":  "未找到任何内容",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes——Zen 浏览器 Luminoctis 模组的笔记——在你的手机上。列表、任务和文档通过你自己的 Google 云端硬盘与电脑同步。",
+               "Политика конфиденциальности":  "隐私政策",
+               "О моде Luminoctis":  "关于 Luminoctis 模组"
            },
     "ar":  {
                "Войти через Google":  "تسجيل الدخول باستخدام Google",
@@ -446,7 +467,10 @@ export const STRINGS = {
                "Плитки":  "بلاطات",
                "Канбан":  "كانبان",
                "Поиск":  "بحث",
-               "Ничего не найдено":  "لم يتم العثور على شيء"
+               "Ничего не найдено":  "لم يتم العثور على شيء",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — ملاحظات تعديل Luminoctis لمتصفح Zen — على هاتفك. تتم مزامنة القوائم والمهام والمستندات مع حاسوبك عبر Google Drive الخاص بك.",
+               "Политика конфиденциальности":  "سياسة الخصوصية",
+               "О моде Luminoctis":  "حول تعديل Luminoctis"
            },
     "de":  {
                "Войти через Google":  "Mit Google anmelden",
@@ -502,6 +526,9 @@ export const STRINGS = {
                "Плитки":  "Kacheln",
                "Канбан":  "Kanban",
                "Поиск":  "Suchen",
-               "Ничего не найдено":  "Nichts gefunden"
+               "Ничего не найдено":  "Nichts gefunden",
+               "LumiNotes — заметки мода Luminoctis для браузера Zen — на телефоне. Списки, задачи и документы синхронизируются с компьютером через ваш Google Диск.":  "LumiNotes — die Notizen des Luminoctis-Mods für Zen Browser — auf deinem Handy. Listen, Aufgaben und Dokumente werden über dein eigenes Google Drive mit deinem Computer synchronisiert.",
+               "Политика конфиденциальности":  "Datenschutzerklärung",
+               "О моде Luminoctis":  "Über den Luminoctis-Mod"
            }
 };

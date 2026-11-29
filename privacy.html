@@ -4,46 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Luminoctis — Privacy Policy</title>
+<meta name="description" content="How Luminoctis and its LumiNotes web app use your data and your Google Drive.">
+<link rel="icon" href="icons/icon-192.png">
 <style>
   :root { color-scheme: dark light; --bg: #16161e; --fg: #c0caf5; --muted: #a9b1d6; --accent: #7aa2f7; }
   @media (prefers-color-scheme: light) { :root { --bg: #f4f5fa; --fg: #1f2335; --muted: #4a5173; --accent: #3d6bd6; } }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 28px 0 6px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  header img { width: 48px; height: 48px; border-radius: 12px; }
+  h1 { font-size: 26px; margin: 0; } h2 { font-size: 19px; margin: 28px 0 6px; }
   p, li { color: var(--muted); } a { color: var(--accent); } .date { font-size: 14px; }
+  code { font-size: .9em; }
 </style>
 </head>
 <body><main>
-<h1>Luminoctis — Privacy Policy</h1>
-<p class="date">Last updated: November 29, 2026</p>
+<header><img src="icons/icon-192.png" alt="Luminoctis logo"><h1>Luminoctis — Privacy Policy</h1></header>
+<p class="date">Last updated: November 29, 2026 · <a href="./">Luminoctis home page</a></p>
 
-<p>Luminoctis is a mod for the Zen browser with a notes feature (LumiNotes). The LumiNotes web app at <a href="https://luminoctis.github.io/">luminoctis.github.io</a> and the mod can keep your notes in sync through your own Google Drive. This page explains what data is used and where it goes.</p>
+<h2>About Luminoctis</h2>
+<p>Luminoctis is a free, open-source mod for the Zen web browser (<a href="https://github.com/Luminoctis/Luminoctis">github.com/Luminoctis/Luminoctis</a>). It includes a notes feature called LumiNotes. The LumiNotes web app at <a href="https://luminoctis.github.io/">luminoctis.github.io</a> shows the same notes on a phone. Both the mod and the web app can keep the notes in sync through the user's own Google Drive. This policy covers the mod and the web app (together, "Luminoctis").</p>
 
-<h2>What we access</h2>
+<h2>Data Luminoctis accesses</h2>
 <ul>
-  <li>Google Drive, with the <code>drive.file</code> permission only: the app can see and change only the files it created itself — your notes, kept as Markdown files in a <b>Luminoctis</b> folder in your Drive. It cannot see any other files in your Drive.</li>
-  <li>The email address of your Google account, read once after sign-in, so a later sign-in renewal picks the right account when a device has several.</li>
+  <li><b>Your notes.</b> The lists, tasks and documents you write in LumiNotes, and their layout (names, colors, order of sheets).</li>
+  <li><b>Google Drive files created by Luminoctis.</b> Luminoctis asks only for the <code>https://www.googleapis.com/auth/drive.file</code> permission. With it, Luminoctis can create files in your Google Drive and see, change and delete only the files it created itself — your notes, kept as Markdown files (<code>.md</code>) and one layout file (<code>boards.json</code>) in a folder named <b>Luminoctis</b>. Luminoctis cannot see, read or change any other files in your Google Drive.</li>
+  <li><b>Your Google account email address.</b> The web app reads it once after you sign in, from the Google Drive API (<code>about.get</code>), and uses it only as a hint, so that renewing the sign-in later picks the same account when a device has several Google accounts.</li>
+  <li><b>Sign-in tokens.</b> The access token (and, in the mod on a computer, the refresh token) that Google issues after you allow access.</li>
 </ul>
+<p>Luminoctis does not access your contacts, location, photos, other Google services, or any data that is not listed above.</p>
 
-<h2>Where your data is stored</h2>
+<h2>How the data is used</h2>
+<p>The data is used for one purpose only: to show your notes and keep them the same on your devices. When you change a note on one device, Luminoctis writes the changed file to the Luminoctis folder in your Google Drive; your other devices read it from there. Nothing else is done with your data: no profiling, no advertising, no analytics, no training of AI models.</p>
+
+<h2>Where the data is stored</h2>
 <ul>
-  <li>Your notes are stored in your Google Drive and on your own devices (in the browser storage of the web app, and in the Zen profile on your computer).</li>
-  <li>The sign-in token and the account email stay on your device: in the browser storage of the web app, and in Zen's password storage on your computer.</li>
-  <li>There is no Luminoctis server. Your notes and data are never sent to the developer or to anyone else — only between your devices and Google Drive.</li>
-  <li>No analytics, no ads, no tracking.</li>
+  <li>In your Google Drive (the Luminoctis folder), under your Google account and Google's own privacy terms.</li>
+  <li>On your own devices: in the web app's browser storage on your phone (IndexedDB and localStorage), and in your Zen browser profile on your computer. The mod keeps its sign-in token in Zen's built-in password storage.</li>
+  <li>Luminoctis has no server and no database of its own. The developer never receives your notes, your email address, your tokens or any other data. Data travels only between your devices and Google, over encrypted HTTPS connections.</li>
 </ul>
 
 <h2>Sharing</h2>
-<p>We do not sell, share or transfer your data to anyone. The use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<p>Luminoctis does not sell, rent, share or transfer your data to anyone. Luminoctis's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
-<h2>Removing access and data</h2>
+<h2>Keeping and deleting data</h2>
 <ul>
-  <li>Sign out in the web app menu or turn off Google Drive in the mod settings: the token is forgotten on that device.</li>
-  <li>Remove the app's access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
-  <li>Your notes stay in the Luminoctis folder in your Google Drive until you delete it.</li>
+  <li>Your notes stay in your Google Drive and on your devices until you delete them. Deleting a sheet in LumiNotes also deletes its file from the Luminoctis folder.</li>
+  <li>Signing out in the web app menu, or turning off Google Drive in the mod settings, removes the token (and the stored email address) from that device.</li>
+  <li>You can remove Luminoctis's access to your Google account at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  <li>To delete everything, delete the Luminoctis folder in your Google Drive and clear the site data of luminoctis.github.io in your phone's browser.</li>
 </ul>
 
+<h2>Children</h2>
+<p>Luminoctis is not directed to children under 13 and does not knowingly collect data from them.</p>
+
+<h2>Changes to this policy</h2>
+<p>If this policy changes, the new version is published on this page with a new date. Luminoctis will not start using your data in new ways without asking you first.</p>
+
 <h2>Contact</h2>
-<p>Questions: <a href="https://github.com/Luminoctis/Luminoctis/issues">github.com/Luminoctis/Luminoctis/issues</a>.</p>
+<p>Questions or requests: open an issue at <a href="https://github.com/Luminoctis/Luminoctis/issues">github.com/Luminoctis/Luminoctis/issues</a>.</p>
 </main></body>
 </html>
