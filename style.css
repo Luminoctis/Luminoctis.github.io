@@ -69,6 +69,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; p
 .card::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 5px; background: var(--c, var(--accent)); }
 .card:active { background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--glass)); }
 .card .ic { font-size: 22px; }
+.zi { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; background: currentColor; -webkit-mask: var(--z) center / contain no-repeat; mask: var(--z) center / contain no-repeat; }
 .card .nm { font-weight: 600; overflow-wrap: anywhere; }
 .card .sub { font-size: 13px; color: var(--dim); min-height: 1em; }
 

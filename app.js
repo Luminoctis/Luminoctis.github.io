@@ -105,6 +105,17 @@ function loginScreen() {
     h("button", { class: "b main", id: "login", onclick: auth.login }, t("Войти через Google"))));
 }
 
+const ZEN_ICON = "chrome://browser/skin/zen-icons/selectable/"; // Zen's built-in set, copied to icons/zen/
+function sheetIcon(icon, fb) {
+  if (!icon) return fb;
+  if (!icon.includes("://")) return icon; // emoji
+  const m = icon.startsWith(ZEN_ICON) && icon.slice(ZEN_ICON.length).match(/^([\w-]+)\.svg$/);
+  if (!m) return fb;
+  const url = `icons/zen/${m[1]}.svg`, i = h("i", { class: "zi", style: `--z:url(${url})` });
+  const probe = new Image(); probe.onerror = () => i.replaceWith(fb); probe.src = url; // unknown name: no icon
+  return i;
+}
+
 function homeScreen() {
   cur = null;
   const sheets = layout.rows.flatMap(r => r.sheets);
@@ -112,7 +123,7 @@ function homeScreen() {
     const doc = s.mode == "doc", n = doc ? 0 : openTasks(parse(text(s.name + ".md")));
     const color = COLORS[s.color] ?? COLORS[r.color];
     return h("a", { class: "card", href: "#/s/" + encodeURIComponent(s.name), style: color && `--c:${color}` },
-      h("span", { class: "ic" }, s.icon && !s.icon.includes("://") ? s.icon : doc ? "📄" : "☑"),
+      h("span", { class: "ic" }, sheetIcon(s.icon, doc ? "📄" : "☑")),
       h("span", { class: "nm" }, s.name),
       h("span", { class: "sub" }, doc ? t("Документ") : n ? t("Задач: {0}", n) : ""));
   };
