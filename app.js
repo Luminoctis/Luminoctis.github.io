@@ -84,7 +84,7 @@ async function doSync() {
   syncing = false;
   status = r.ok ? "ok" : r.reason == "unavailable" ? "" : r.reason;
   paintStrip();
-  if (r.changed) { const was = cur; await load(); if (!pending && !was?.edit) open(); }
+  if (r.changed) { const was = cur; await load(); if (!pending && !was?.edit) repaintSearch && location.hash == "#/search" ? repaintSearch() : open(); }
 }
 addEventListener("online", () => { paintStrip(); doSync(); });
 addEventListener("offline", paintStrip);
@@ -116,35 +116,107 @@ function sheetIcon(icon, fb) {
   return i;
 }
 
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+const view = () => store("lumi-view") == "kanban" ? "kanban" : "tiles";
+const openSheet = name => { location.hash = "#/s/" + encodeURIComponent(name); };
+const allSheets = () => layout.rows.flatMap(r => r.sheets.map(s => [s, r]));
+const colorOf = (s, r) => COLORS[s.color] ?? COLORS[r.color];
+
+// tap = open; long press (450 ms, finger moved > 10 px or scroll cancels it) or the context menu = long()
+function press(el, tap, long) {
+  let tm, x, y, fired = false;
+  const stop = () => clearTimeout(tm);
+  const fire = () => { stop(); fired = true; navigator.vibrate?.(10); long(); };
+  el.addEventListener("pointerdown", e => { fired = false; x = e.clientX; y = e.clientY; stop(); tm = setTimeout(fire, 450); });
+  el.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  for (const n of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(n, stop);
+  el.addEventListener("contextmenu", e => { e.preventDefault(); if (!fired) fire(); });
+  el.addEventListener("click", e => { if (fired) { fired = false; return; } tap(e); });
+  return el;
+}
+
+let kbX = 0; // horizontal position of the kanban, kept over redraws (sync, back from a sheet)
+function column(s, r) { // a sheet with its whole content; checkboxes work in place
+  const doc = s.mode == "doc", file = s.name + ".md", body = h("div", { class: "col-b" });
+  const paint = () => {
+    if (doc) return body.replaceChildren(h("article", { class: "doc" }, docNodes(text(file), line => { put(file, docToggle(text(file), line)).then(schedSync); paint(); })));
+    const items = parse(text(file)), ul = h("ul", { class: "items" });
+    const walk = (list, d) => list.forEach(it => {
+      ul.append(liOf(it, d, cbOf(it, () => { it.check = !it.check; put(file, serialize(items)).then(schedSync); paint(); }), h("div", { class: "body" }, h("div", { class: "tx" }, ...inl(it.text), chipsOf(it)))));
+      walk(it.children ?? [], d + 1);
+    });
+    walk(items, 0);
+    body.replaceChildren(ul);
+  };
+  paint();
+  const head = press(h("button", { class: "col-h", type: "button" }, h("span", { class: "ic" }, sheetIcon(s.icon, doc ? "📄" : "☑")),
+    h("span", { class: "col-t" }, h("b", {}, s.name), r.name && h("small", {}, r.name))), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
+  return h("section", { class: "col", style: colorOf(s, r) && `--c:${colorOf(s, r)}` }, head, body);
+}
+
 function homeScreen() {
-  cur = null;
-  const sheets = layout.rows.flatMap(r => r.sheets);
+  cur = null; repaintSearch = null;
+  const kb = view() == "kanban", sheets = allSheets();
   const card = (s, r) => {
     const doc = s.mode == "doc", n = doc ? 0 : openTasks(parse(text(s.name + ".md")));
-    const color = COLORS[s.color] ?? COLORS[r.color];
-    return h("a", { class: "card", href: "#/s/" + encodeURIComponent(s.name), style: color && `--c:${color}` },
+    return press(h("button", { class: "card", type: "button", style: colorOf(s, r) && `--c:${colorOf(s, r)}` },
       h("span", { class: "ic" }, sheetIcon(s.icon, doc ? "📄" : "☑")),
       h("span", { class: "nm" }, s.name),
-      h("span", { class: "sub" }, doc ? t("Документ") : n ? t("Задач: {0}", n) : ""));
+      h("span", { class: "sub" }, doc ? t("Документ") : n ? t("Задач: {0}", n) : "")), () => openSheet(s.name), () => sheetMenuDialog(s.name, true));
   };
-  show(
-    bar("Luminoctis", { acts: [ib("+", t("Новый лист"), newSheetDialog), ib("⋯", t("Меню"), menuDialog)] }), strip,
-    h("main", {}, sheets.length ? layout.rows.filter(r => r.sheets.length).map(r =>
+  const main = !sheets.length ? h("main", {}, h("div", { class: "hint" }, h("b", {}, t("Листов пока нет")), t("Создайте первый лист кнопкой «+».")))
+    : kb ? h("main", { class: "kb", onscroll: e => { kbX = e.target.scrollLeft; } }, sheets.map(([s, r]) => column(s, r)))
+    : h("main", {}, layout.rows.filter(r => r.sheets.length).map(r =>
       h("section", { class: "row", style: COLORS[r.color] && `--c:${COLORS[r.color]}` },
         r.name && h("h2", {}, h("i", { class: "rdot" }), r.name),
-        h("div", { class: "cards" }, r.sheets.map(s => card(s, r)))))
-      : h("div", { class: "hint" }, h("b", {}, t("Листов пока нет")), t("Создайте первый лист кнопкой «+»."))));
+        h("div", { class: "cards" }, r.sheets.map(s => card(s, r))))));
+  show(bar("Luminoctis", { acts: [ib(h("i", { class: "zi", style: "--z:url(icons/search.svg)" }), t("Поиск"), () => { location.hash = "#/search"; }, "search"),
+    ib(kb ? "▦" : "▥", kb ? t("Плитки") : t("Канбан"), () => { store("lumi-view", kb ? "tiles" : "kanban"); homeScreen(); paintStrip(); }, "view"),
+    ib("+", t("Новый лист"), newSheetDialog), ib("⋯", t("Меню"), menuDialog)] }), strip, main);
+  if (kb) main.scrollLeft = kbX;
+}
+
+// ---------- search: sheet names and item/document text, case-insensitive, no index ----------
+let repaintSearch = null, query = "";
+function searchScreen() {
+  cur = null;
+  const out = h("main", { class: "found" });
+  const inp = h("input", { type: "search", class: "q", placeholder: t("Поиск"), "aria-label": t("Поиск"), autocomplete: "off", enterkeyhint: "search", oninput: () => { query = inp.value; paint(); } });
+  inp.value = query;
+  const linesOf = s => {
+    const body = text(s.name + ".md");
+    if (s.mode == "doc") return body.split("\n").map(l => l.replace(/^\s*(?:[-*+]|\d+[.)]|#{1,6})\s+(?:\[[ xX]\]\s+)?/, "").trim());
+    const o = [], walk = l => l.forEach(i => { o.push(i.text); walk(i.children ?? []); });
+    walk(parse(body)); return o;
+  };
+  // shortcut: lower-casing can change a string's length (rare letters), then the highlight is off by a char; fine for notes
+  const hl = (str, q) => { const i = str.toLowerCase().indexOf(q); return i < 0 ? str : [str.slice(0, i), h("mark", {}, str.slice(i, i + q.length)), str.slice(i + q.length)]; };
+  const paint = () => {
+    const q = query.trim().toLowerCase(), hits = [];
+    if (q) for (const [s] of allSheets()) {
+      const lines = linesOf(s).filter(l => l.toLowerCase().includes(q)).slice(0, 3);
+      if (lines.length || s.name.toLowerCase().includes(q))
+        hits.push(h("button", { class: "hit", type: "button", onclick: () => openSheet(s.name) }, h("b", {}, hl(s.name, q)), lines.map(l => h("span", { class: "ln" }, hl(l, q)))));
+    }
+    out.replaceChildren(...(hits.length ? hits : q ? [h("div", { class: "hint" }, t("Ничего не найдено"))] : []));
+  };
+  repaintSearch = paint;
+  show(h("header", { class: "bar" }, ib("‹", t("Назад"), () => { location.hash = "#/"; }, "flip"), inp), strip, out);
+  paint(); inp.focus();
 }
 
 // --- list sheet ---
 const listAt = p => p.slice(0, -1).reduce((l, i) => l[i].children, cur.items);
 const commit = () => queue(() => put(cur.name + ".md", serialize(cur.items)));
 const today = () => new Date().toISOString().slice(0, 10);
+const chipsOf = it => [it.start && h("span", { class: "chip" }, "🛫 " + it.start), it.due && h("span", { class: "chip" + (it.due < today() && it.check === false ? " late" : "") }, "📅 " + it.due)];
+const cbOf = (it, fn) => it.check != null ? h("button", { class: "cb", role: "checkbox", "aria-checked": String(it.check), onclick: fn }, h("i")) : it.heading ? null : h("span", { class: "dot" });
+const liOf = (it, d, cb, body) => h("li", { class: "it" + (it.heading ? " hd h" + it.heading : "") + (it.check ? " done" : ""), style: `--d:${d}` }, h("div", { class: "line" }, cb, body));
 
 function itemRow(it, p, d) {
   const key = p.join("."), ed = cur.edit === key, idx = p.at(-1), list = listAt(p);
   const set = (fn) => { fn(); commit(); render(); };
-  const mkChips = () => [it.start && h("span", { class: "chip" }, "🛫 " + it.start), it.due && h("span", { class: "chip" + (it.due < today() && it.check === false ? " late" : "") }, "📅 " + it.due)];
+  const mkChips = () => chipsOf(it);
   const chips = mkChips();
   let body;
   if (ed) {
@@ -168,9 +240,7 @@ function itemRow(it, p, d) {
   } else {
     body = h("div", { class: "body" }, h("div", { class: "tx", tabindex: 0, onclick: e => { if (!e.target.closest("a")) { cur.edit = key; render(); } } }, ...inl(it.text), chips));
   }
-  const cb = it.check != null ? h("button", { class: "cb", role: "checkbox", "aria-checked": String(it.check), onclick: () => set(() => { it.check = !it.check; }) }, h("i"))
-    : it.heading ? null : h("span", { class: "dot" });
-  return h("li", { class: "it" + (it.heading ? " hd h" + it.heading : "") + (it.check ? " done" : ""), style: `--d:${d}` }, h("div", { class: "line" }, cb, body));
+  return liOf(it, d, cbOf(it, () => set(() => { it.check = !it.check; })), body);
 }
 const size = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 4 + "px"; };
 
@@ -193,24 +263,27 @@ function listScreen() {
 }
 
 // --- document sheet ---
+function docNodes(body, toggle) { // read-only blocks; a checkbox calls toggle(line)
+  const cb = b => h("button", { class: "cb", role: "checkbox", "aria-checked": String(b.check), onclick: () => toggle(b.line) }, h("i"));
+  const lines = s => s.split("\n").flatMap((l, i) => i ? [h("br"), ...inl(l)] : inl(l));
+  return docBlocks(body).map(b => b.k == "h" ? h("h" + b.n, {}, ...inl(b.text))
+    : b.k == "p" ? h("p", {}, ...lines(b.text))
+    : h("div", { class: "dli" + (b.check ? " done" : ""), style: `--d:${b.depth}` }, b.check != null ? cb(b) : h("span", { class: "dot" }), h("div", { class: "tx" }, ...lines(b.text))));
+}
 function docScreen() {
   if (cur.edit) {
     const ta = h("textarea", { class: "doc-ta", "aria-label": t("Правка"), oninput: () => { cur.text = ta.value; queue(() => put(cur.name + ".md", cur.text)); } });
     ta.value = cur.text;
     return [h("main", {}, ta)];
   }
-  const cb = (b) => h("button", { class: "cb", role: "checkbox", "aria-checked": String(b.check), onclick: () => { cur.text = docToggle(cur.text, b.line); queue(() => put(cur.name + ".md", cur.text)); render(); } }, h("i"));
-  const lines = s => s.split("\n").flatMap((l, i) => i ? [h("br"), ...inl(l)] : inl(l));
-  const blocks = docBlocks(cur.text).map(b => b.k == "h" ? h("h" + b.n, {}, ...inl(b.text))
-    : b.k == "p" ? h("p", {}, ...lines(b.text))
-    : h("div", { class: "dli" + (b.check ? " done" : ""), style: `--d:${b.depth}` }, b.check != null ? cb(b) : h("span", { class: "dot" }), h("div", { class: "tx" }, ...lines(b.text))));
+  const blocks = docNodes(cur.text, line => { cur.text = docToggle(cur.text, line); queue(() => put(cur.name + ".md", cur.text)); render(); });
   return [h("main", {}, blocks.length ? h("article", { class: "doc" }, blocks) : h("div", { class: "hint" }, t("Лист пуст. Добавьте первый пункт внизу.")))];
 }
 
 function sheetScreen() {
   const doc = cur.mode == "doc";
   const acts = [...(doc ? [h("button", { class: "ib txt", onclick: () => { cur.edit = !cur.edit; if (!cur.edit) flush(); render(); } }, cur.edit ? t("Готово") : t("Правка"))] : []),
-    ib("⋯", t("Меню"), sheetMenuDialog, "sheet-menu")];
+    ib("⋯", t("Меню"), () => sheetMenuDialog(), "sheet-menu")];
   show(bar(cur.name, { back: true, acts }), strip, ...(doc ? docScreen() : listScreen()));
 }
 function render() { const y = scrollY; cur ? sheetScreen() : route(); scrollTo(0, y); }
@@ -240,11 +313,23 @@ function newSheetDialog() {
   h("div", { class: "acts" }, h("button", { class: "b", type: "button", onclick: () => d.close() }, t("Отмена")), h("button", { class: "b main" }, t("Создать")))));
   inp.focus();
 }
-// ---- rename / delete the open sheet (a rename is "delete old + create new" for Drive sync) ----
-function sheetMenuDialog() {
-  const last = sheetNames().length <= 1, name = cur.name;
+// ---- one menu for a sheet (long press on the home screen, "⋯" in a sheet); a rename is "delete old + create new" for Drive sync ----
+function sheetMenuDialog(name = cur.name, withOpen = false) {
+  const last = sheetNames().length <= 1;
+  const row = layout.rows.find(r => r.sheets.some(s => s.name == name)).sheets, meta = row.find(s => s.name == name), i = row.indexOf(meta);
+  const save = async () => { await putLayout(); schedSync(); render(); };
+  const mv = dir => async () => { d.close(); [row[i], row[i + dir]] = [row[i + dir], row[i]]; await save(); };
+  const setColor = k => async () => { d.close(); meta.color = k; await save(); };
+  const rtl = lang == "ar" ? -1 : 1; // in RTL the row runs right to left
   const d = dialog(h("h3", {}, name), h("div", { class: "menu" },
+    withOpen && h("button", { class: "b", id: "open", onclick: () => { d.close(); openSheet(name); } }, t("Открыть")),
     h("button", { class: "b", id: "rename", onclick: () => { d.close(); renameDialog(name); } }, t("Переименовать")),
+    h("div", { class: "colors", role: "group", "aria-label": t("Цвет") },
+      Object.entries(COLORS).map(([k, v], n) => h("button", { class: "cdot" + (meta.color == k ? " on" : ""), type: "button", "data-color": k, "aria-label": t("Цвет {0}", n + 1), style: `--c:${v}`, onclick: setColor(k) })),
+      h("button", { class: "b none" + (meta.color ? "" : " on"), type: "button", id: "nocolor", onclick: setColor(null) }, t("Без цвета"))),
+    h("div", { class: "pair" },
+      h("button", { class: "b", id: "move-left", disabled: !row[i - rtl], onclick: mv(-rtl) }, t("Переместить влево")),
+      h("button", { class: "b", id: "move-right", disabled: !row[i + rtl], onclick: mv(rtl) }, t("Переместить вправо"))),
     h("button", { class: "b danger", id: "delete", disabled: last, onclick: () => { d.close(); deleteDialog(name); } }, t("Удалить")),
     last && h("p", {}, t("Последний лист удалить нельзя")),
     h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")))));
@@ -258,14 +343,14 @@ function renameDialog(from) {
     if (sheetNames().some(n => n != from && n.toLowerCase() == to.toLowerCase())) { err.textContent = t("Лист с таким именем уже есть"); return; }
     d.close();
     await renameSheet(from, to);
-    location.replace("#/s/" + encodeURIComponent(to));
+    if (cur) location.replace("#/s/" + encodeURIComponent(to)); else render();
   } }, inp, err, h("div", { class: "acts" }, h("button", { class: "b", type: "button", onclick: () => d.close() }, t("Отмена")), h("button", { class: "b main" }, t("Сохранить")))));
   inp.select();
 }
 function deleteDialog(name) {
   const d = dialog(h("h3", {}, t("Удалить лист «{0}»?", name)), h("p", { class: "note" }, t("Лист будет удалён и из Google Диска.")),
     h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")),
-      h("button", { class: "b main danger-fill", id: "delete-yes", onclick: async () => { d.close(); await deleteSheet(name); location.hash = "#/"; } }, t("Удалить"))));
+      h("button", { class: "b main danger-fill", id: "delete-yes", onclick: async () => { d.close(); await deleteSheet(name); if (cur) location.hash = "#/"; else render(); } }, t("Удалить"))));
 }
 async function renameSheet(from, to) {
   await flush(); // pending edits go to the old file first
@@ -283,19 +368,28 @@ async function deleteSheet(name) {
   layout.rows = layout.rows.filter(r => r.sheets.length);
   await putLayout(); schedSync();
 }
+function themeDialog() {
+  const T = window.lumiTheme, list = [["system", t("Как в системе"), ["#16161e", "#7aa2f7", "#f4f5fa", "#3d6bd6"]], ...Object.entries(T.THEMES).map(([id, th]) => [id, th.name, [th.c[0], th.c[2], th.c[7], th.c[4], th.c[14]]])];
+  const btns = list.map(([id, name, cols]) => h("button", { class: "b opt", type: "button", "data-theme": id, onclick: () => { T.set(id); mark(); } },
+    h("span", { class: "sw" }, cols.map(c => h("i", { style: `background:${c}` }))), h("span", { class: "nm" }, name), h("span", { class: "tick" }, "✓")));
+  const mark = () => btns.forEach(b => { const on = b.dataset.theme == T.get(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  mark();
+  const d = dialog(h("h3", {}, t("Тема")), h("div", { class: "menu themes" }, btns), h("div", { class: "acts" }, h("button", { class: "b main", id: "theme-done", onclick: () => d.close() }, t("Готово"))));
+}
 function menuDialog() {
   const d = dialog(h("h3", {}, t("Меню")), h("div", { class: "menu" },
     auth.signedIn()
       ? [h("button", { class: "b", id: "sync-now", onclick: () => { d.close(); doSync(); } }, t("Синхронизировать")),
          h("button", { class: "b danger", id: "logout", onclick: async () => { await auth.logout(); d.close(); boot(); } }, t("Выйти из Google"))]
       : h("button", { class: "b main", onclick: auth.login }, t("Войти через Google")),
+    h("button", { class: "b", id: "theme", onclick: () => { d.close(); themeDialog(); } }, t("Тема")),
     h("p", {}, t("Заметки остаются на этом телефоне и в вашем Google Диске.")),
     h("div", { class: "acts" }, h("button", { class: "b", onclick: () => d.close() }, t("Отмена")))));
 }
 
 // ---------- routing ----------
-function route() { // home or login
-  if (!auth.signedIn() && !files.size) loginScreen(); else homeScreen();
+function route() { // home, search or login
+  if (!auth.signedIn() && !files.size) loginScreen(); else if (location.hash == "#/search") searchScreen(); else homeScreen();
   paintStrip();
 }
 function open() {
